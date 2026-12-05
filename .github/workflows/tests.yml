@@ -43,8 +43,7 @@ jobs:
           PYTEST_ADDOPTS: ${{ matrix.python-version == '3.12' && '--cov=dmipy_design --cov-branch --cov-report=json:coverage.json' || '' }}
       - name: Coverage floor
         if: matrix.python-version == '3.12'
-        # dmrai-lab/.github's branch quality/floor until it is merged; then @main
-        uses: dmrai-lab/.github/.github/actions/coverage@quality/floor
+        uses: dmrai-lab/.github/.github/actions/coverage@main
 
   pulseq:
     # scanner-runnable .seq export round-trip — pulls dmipy-sim + pypulseq
