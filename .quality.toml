@@ -1,0 +1,18 @@
+# The quality floor (dmrai-lab/.github, quality/config.py describes every key).
+package = ["dmipy_design"]
+coverage_floor = 85          # the core job's run (pulseq and interop tests left out, as in tests.yml), measured 5 Dec 2026: 85.76 %; rounded down
+core = ["dmipy_design/constraints.py", "dmipy_design/certify.py", "dmipy_design/optimizers/timing.py"]
+
+[[contract]]
+# pyproject.toml: numpy, scipy, dmipy-replay, dmipy-analytic, dmipy-sim; pypulseq is the `pulseq` extra
+name = "module level imports only the declared dependencies"
+kind = "third-party"
+from = "dmipy_design"
+allowed = ["numpy", "scipy", "dmipy_replay", "dmipy_analytic", "dmipy_sim"]
+
+[[contract]]
+# dmipy-fit is the `interop` extra of the cross-package tests, not a dependency of the package
+name = "the package never imports the fitter"
+kind = "forbidden"
+from = "dmipy_design"
+to = ["dmipy_fit"]

@@ -1,0 +1,16 @@
+name: Quality
+
+# The quality floor of dmrai-lab/.github (its README, "The quality floor"): this pull request's tree against its merge
+# base, with the same pinned tools; worse fails, from 2026-12-12 (before, it reports "would fail"). Hosted runner.
+# The ref names the branch quality/floor of dmrai-lab/.github until that branch is merged; then both become main.
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  quality:
+    uses: dmrai-lab/.github/.github/workflows/quality.yml@quality/floor
+    with:
+      ref: quality/floor
