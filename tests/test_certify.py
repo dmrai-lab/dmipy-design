@@ -186,10 +186,9 @@ def test_the_sup_falls_with_K_and_rises_with_the_deliverable_set(free):
     assert all(b > a for a, b in zip(got["weak"], got["strong"]))
 
 
-@pytest.mark.xfail(strict=False,
-                   reason="platform-sensitive: the K search lands one grid step apart on the two durations on "
-                          "x86 / numpy 2.5 (f_c 125 vs 250 Hz) while agreeing on aarch64 / numpy 2.2; "
-                          "see dmipy-design#17 -- the certificate itself is not in question here")
+@pytest.mark.bandwidth_invariance
+@pytest.mark.xfail(strict=True, raises=AssertionError,
+                   reason="platform-sensitive K search certifies different bandwidths across durations")
 def test_the_certified_bandwidth_is_the_duration_invariant(free):
     """K is meaningless without the window it was measured over -- mode k sits at f = k/(2T), so a
     band count and a duration only ever appear together. f_c is what transfers between walks."""

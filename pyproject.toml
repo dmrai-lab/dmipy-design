@@ -38,7 +38,7 @@ dependencies = [
 pulseq = ["pypulseq>=1.4"]
 # cross-package interoperability tests: a designed waveform -> dmipy-sim -> dmipy-fit
 interop = ["dmipy-fit>=3,<4"]
-dev = ["pytest>=7", "pytest-cov"]
+dev = ["pytest>=7", "pytest-cov", "PyYAML"]
 
 [project.urls]
 Homepage = "https://github.com/dmrai-lab/dmipy-design"
@@ -51,3 +51,6 @@ include = ["dmipy_design*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--durations=25 --durations-min=1.0"
+markers = [
+    "bandwidth_invariance: bandwidth convergence check run in scheduled CI",
+]
