@@ -24,6 +24,23 @@ for _v in (
 # small n and packed by its bank, exactly as a published pack is (never a hand-rolled walk converted to a pack).
 import pytest
 
+
+def pytest_addoption(parser):
+    parser.addoption("--require-test-pass", action="store_true",
+                     help="fail if the selected suite collects no tests or has no passing test")
+
+
+def pytest_sessionfinish(session, exitstatus):
+    if not session.config.getoption("--require-test-pass"):
+        return
+    terminal = session.config.pluginmanager.get_plugin("terminalreporter")
+    if exitstatus == pytest.ExitCode.NO_TESTS_COLLECTED:
+        terminal.write_line("ERROR: no tests collected in the required suite.", red=True)
+    elif exitstatus == pytest.ExitCode.OK and not terminal.stats.get("passed"):
+        terminal.write_line("ERROR: no tests passed in the required suite.", red=True)
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED
+
+
 SLAB_N_WALKERS, SLAB_K, SLAB_T, SLAB_D0 = 600, 40, 0.1, 2e-9
 #: the scanner class the slab packs are walked for (:func:`dmipy_replay.envelope_of`): a pack replays only the
 #: acquisitions its envelope admits, here the class's per-axis amplitude and the ``SLAB_K`` bands the pack stores
