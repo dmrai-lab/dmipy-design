@@ -82,3 +82,45 @@ def test_encoding_spectrum_reads_a_sequence():
     f_lo = encoding_spectrum(lo)[4]
     f_hi = encoding_spectrum(hi)[4]
     assert f_lo < 40.0 < f_hi and abs(f_hi - 100.0) / 100.0 < 0.15
+
+
+@pytest.mark.parametrize("kind", ["spin", "stimulated"])
+def test_preparation_does_not_move_the_design_grid(kind):
+    from dataclasses import replace
+
+    timing = SequenceTiming(t_excite=3e-3, t_refocus=6e-3, t_readout_pre_echo=14e-3)
+    prepared = replace(timing, t_prep=timing.t_excite / 2)
+    if kind == "spin":
+        get_mask = lambda budget: encoding_mask(budget, 60e-3, 161)
+    else:
+        get_mask = lambda budget: stimulated_echo_mask(budget, 20e-3, 60e-3, 161)
+    mask, *indices = get_mask(timing)
+    shifted_mask, *shifted_indices = get_mask(prepared)
+    np.testing.assert_array_equal(shifted_mask, mask)
+    assert shifted_indices == indices
+
+
+def test_the_default_budget_starts_half_an_excitation_before_its_centre():
+    """``t_prep`` is derived from the budget's own excitation (the finite 90 then begins at the sequence start);
+    the reader's own default stays 0."""
+    assert DEFAULT_TIMING.t_prep == DEFAULT_TIMING.t_excite / 2.0 > 0.0
+    assert SequenceTiming(t_excite=3e-3, t_refocus=6e-3, t_readout_pre_echo=14e-3).t_prep == 0.0
+
+
+def test_a_designed_waveform_with_the_default_budget_plays_in_the_readers_bloch_replay():
+    """The designed sequence (budget passed once to the reader's builder) is playable by dmipy-replay's Bloch replay:
+    no ``rf_pulse_starts_before_sequence``, the echo on the 180's own centre."""
+    from dmipy_design import design_waveform_now, ScannerLimits
+    from dmipy_replay.replay.bloch import replay_bloch
+
+    d = design_waveform_now(1.0, limits=ScannerLimits.of("siemens_prisma"), TE=0.08, n_t=72, n_restarts=2, seed=0)
+    assert d.timing == DEFAULT_TIMING
+    seq = d.to_sequence()
+    G = np.asarray(seq.G, np.float64)
+    assert G.shape[1] > len(d.G)                                   # the preparation is the builder's, not ours
+    assert d.effective_G().shape == d.G.shape
+    walkers = np.zeros((2, G.shape[1] + 1, 3))                     # two spins at rest on the sequence grid
+    sig = np.asarray(replay_bloch(walkers, seq.dt, G, seq.dt, seq.rf))
+    assert np.all(np.isfinite(sig))
+    first = seq.rf[0]
+    assert first.t_s - first.duration_s / 2.0 == pytest.approx(0.0, abs=1e-12)

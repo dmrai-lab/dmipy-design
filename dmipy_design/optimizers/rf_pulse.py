@@ -94,6 +94,11 @@ class RfPulseDesign:
         peak-B1 / SAR are within their limits.
     refined : bool
         True if the GRAPE-style refinement improved on the HS warm start and was kept.
+    flip_deg : float
+        The rotation the design is for, stated by the designer (default 180: every pulse this module makes is
+        scored by how fully it inverts +z, ``(1 - M_z)/2``). It is the flip a phase-varying envelope is
+        scheduled with; it is not derived from the envelope's area (an adiabatic passage's integrated
+        nutation is far above 180 degrees).
     """
     B1: np.ndarray
     dt: float
@@ -111,6 +116,7 @@ class RfPulseDesign:
     sar_budget: float
     feasible: bool
     refined: bool
+    flip_deg: float = 180.0
 
     def times(self) -> np.ndarray:
         """Sample times of the RF envelope (s), centred at 0."""
@@ -122,12 +128,13 @@ class RfPulseDesign:
         ground-truth transmit waveform, so the pulse drops straight into dmipy-replay's Bloch forward /
         slice-profile -- the RF mirror of ``NowDesign.to_sequence``."""
         from dmipy_replay.acquisition.rf import B1Pulse
-        return B1Pulse(b1=self.B1.astype(np.complex128), dt=self.dt, label=label)   # its flip is gamma int |B1| dt
+        return B1Pulse(b1=self.B1.astype(np.complex128), dt=self.dt, label=label, flip_deg=float(self.flip_deg))
 
     def to_rf_event(self, t_s, label="refocus", axis_deg=0.0):
         """The designed pulse as the ``RFEvent`` a ScannerSequence's schedule holds: centred at ``t_s``, its
-        duration and flip those of the envelope it carries (an adiabatic passage's integrated nutation is well
-        over 180 degrees; the LABEL says it refocuses, which is what the coherence bookkeeping reads)."""
+        duration that of the envelope and its flip the design's stated ``flip_deg`` (a phase-varying envelope
+        carries it; a constant-phase one is read by the reader from its own signed area, which then is the
+        flip). The LABEL says it refocuses, which is what the coherence bookkeeping reads."""
         from dmipy_replay.acquisition.rf import RFEvent
         pulse = self.to_b1pulse(label)
         return RFEvent(float(t_s), float(np.degrees(pulse.nominal_flip_rad)), label, axis_deg=float(axis_deg),

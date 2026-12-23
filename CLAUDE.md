@@ -76,6 +76,11 @@ unequal — the optimum is asymmetric as an *output*. Build from a readout
 (`SequenceTiming.from_readout(..., partial_fourier=…)`) or a scanner sequence
 (`SequenceTiming.from_pulseq(seq)`). `symmetric=True` gives the conventional (dead-timed) waveform.
 
+The design grid (`NowDesign.G`, the masks, the pulse indices) starts at the excitation; `t_prep` (the time from the
+sequence start to the excitation centre) only places it, once, in the reader's builder (`timing.relative()` in the masks).
+`DEFAULT_TIMING.t_prep` is half its own excitation, so the finite 90 starts at the sequence start and the reader's Bloch
+replay accepts the design. Never shift the gradient here.
+
 ## PGSTE (`optimizers/stimulated_echo.py`)
 
 PGSTE reuses the NOW core unchanged (same q / b-tensor); only the layout differs (3×90 stimulated

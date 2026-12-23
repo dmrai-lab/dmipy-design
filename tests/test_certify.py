@@ -187,23 +187,27 @@ def test_the_sup_falls_with_K_and_rises_with_the_deliverable_set(free):
 
 
 @pytest.mark.bandwidth_invariance
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="platform-sensitive K search certifies different bandwidths across durations")
 def test_the_certified_bandwidth_is_the_duration_invariant(free):
     """K is meaningless without the window it was measured over -- mode k sits at f = k/(2T), so a
     band count and a duration only ever appear together. f_c is what transfers between walks."""
     e = deliverable()
     fc = []
+    K_grid = (2, 3, 4, 6, 8, 12, 16, 24, 32)
     for bw in (free.take(np.arange(600)), BandWalk.of(_free_walk(600, 2 * T, 2 * K_STORED, seed=5))):
         # a converged search, not the FAST settings: an under-explored ascent understates the
         # sup at small K, which lets the SHORT walk pass at a K the long one needs more of, and
         # that reads as a broken invariance rather than as a weak optimiser (measured: 6
         # restarts gave 5.5e-2 at K=16 on Magnus where 64 gave 5.3e-1).
-        c = certify(bw, e, eps=2e-2, K_grid=(2, 3, 4, 6, 8, 12, 16, 24, 32), steps=200, restarts=32)
+        c = certify(bw, e, eps=2e-2, K_grid=K_grid, steps=200, restarts=32)
         fc.append(c.f_c)
         assert c.K == c.k_for(c.T), "K must be recoverable from f_c and the duration"
-    assert fc[1] == pytest.approx(fc[0], rel=0.35), \
-        f"certified bandwidth moved with duration: {fc} Hz (it must not)"
+    # f_c is read off a K grid, so two walks can agree only to one grid step: the largest ratio of neighbouring K
+    # (1.5 here). Measured with dmipy-sim 4: 187.5 Hz (T) against 250 Hz (2T) = 1.33; with dmipy-sim 3's draw of the
+    # same seed the long walk's sup at K = 16 is 0.0206 against eps = 0.02 and f_c is 375 Hz = 2.0, two steps: the walk's
+    # draw moves it across the threshold, so the bound is the grid's resolution and no finer.
+    step = max(b / a for a, b in zip(K_grid, K_grid[1:]))
+    assert fc[1] == pytest.approx(fc[0], rel=step - 1.0), \
+        f"certified bandwidth moved with duration by more than one K-grid step: {fc} Hz"
 
 
 def test_a_certificates_band_count_is_the_producers_derivation():
