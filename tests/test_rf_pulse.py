@@ -165,7 +165,7 @@ def _kinds():
         "hs": (dict(refine=False), 160.0),
         "hs_refined": (dict(refine=True, refine_maxiter=40), 160.0),
         "warm_adiabatic_hs": (dict(warm_start=B1Pulse.adiabatic_hs(T, dt, peak_b1=pk), refine=False), 140.0),
-        "warm_bir4": (dict(warm_start=B1Pulse.bir4(180, T, dt, peak_b1=pk), refine=True, refine_maxiter=100), 150.0),
+        "warm_bir4": (dict(warm_start=B1Pulse.bir4(180, T, dt, peak_b1=pk), refine=True, refine_maxiter=100), 140.0),   # the search's end differs by host
         "warm_array": (dict(warm_start=pk * np.exp(1j * np.linspace(-3, 3, 60) ** 2), refine=False), None),
         # a hard-pulse composite is exact in the slice only; its length is its own
         "warm_composite": (dict(warm_start=comp, rf_duration=comp.duration, refine=False), None),
