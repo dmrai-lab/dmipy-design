@@ -116,3 +116,18 @@ def test_stimulated_echo_rejects_unrealisable_shape():
     from dmipy_design import design_stimulated_echo
     with pytest.raises(ValueError, match="not realisable"):
         design_stimulated_echo(0.5, limits=LIM, TM=0.05, TE=0.06, n_t=48, n_restarts=1)
+
+
+def test_motion_compensation_stands_in_every_signature_and_reaches_the_solver():
+    """The two options that cost the most b-value are visible in each public designer, on by default, and act."""
+    import inspect
+
+    from dmipy_design import design_stimulated_echo, min_te_for_b
+
+    for designer in (design_waveform_now, design_stimulated_echo, min_te_for_b):
+        parameters = inspect.signature(designer).parameters
+        assert parameters["null_M1"].default is True and parameters["null_M2"].default is True, designer.__name__
+    kw = dict(limits="siemens_prisma", TE=0.08, n_t=41, n_restarts=2, seed=0)
+    assert design_waveform_now(1.0, null_M1=False, null_M2=False, **kw).b_value > 5 * design_waveform_now(1.0, **kw).b_value
+    kw.update(TM=0.05, TE=0.12)
+    assert design_stimulated_echo(1.0, null_M1=False, null_M2=False, **kw).b_value > 2 * design_stimulated_echo(1.0, **kw).b_value

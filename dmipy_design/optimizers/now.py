@@ -152,7 +152,7 @@ class NowDesign:
 
 
 def design_waveform_now(b_delta=1.0, *, limits, TE=0.060, n_t=140, timing=DEFAULT_TIMING, symmetric=False,
-                        **design_kwargs):
+                        null_M1=True, null_M2=True, **design_kwargs):
     """Design a max-b spin-echo gradient waveform via NOW's SQP recipe (``b_delta`` one of the three realisable
     shapes, ``SUPPORTED_SHAPES``: 1.0 LTE, 0.0 STE, -0.5 PTE -- anything else raises rather than returning another
     shape; OGSE with ``spectral_freq``) under ``limits`` -- a :class:`~dmipy_replay.acquisition.scanners.ScannerLimits`, or anything
@@ -160,13 +160,17 @@ def design_waveform_now(b_delta=1.0, *, limits, TE=0.060, n_t=140, timing=DEFAUL
 
     ``timing`` is the :class:`~dmipy_replay.acquisition.timing.SequenceTiming` budget the encoding windows follow
     from (:func:`~dmipy_design.optimizers.timing.encoding_mask`; ``symmetric`` mirrors them about the echo).
-    The remaining keywords are the core's (``null_M1``, ``null_M2``, ``maxwell``, ``spectral_freq``, ``pns``,
+    By default the waveform also compensates velocity and acceleration (``null_M1`` and ``null_M2``), which costs b-value:
+    on a Siemens Prisma at TE 80 ms a linear waveform reaches 0.65 ms/um^2 with both, 1.35 with velocity alone and 6.71 with
+    neither. Set them to ``False`` when motion is no concern.
+
+    The remaining keywords are the core's (``maxwell``, ``spectral_freq``, ``pns``,
     ``pns_target``, ``heat_eta``, ``n_axes``, ``n_restarts``, ``maxiter``, ``seed``). Returns a
     :class:`NowDesign` with the physical gradient and the (machine-precision) constraint residuals.
     """
     on, echo = encoding_mask(timing, TE, n_t, symmetric=symmetric)
     return _design_in_mask(b_delta, limits=limits, TE=float(timing.resolve_TE(TE)), n_t=n_t, on=on, sign_idx=echo,
-                           timing=timing, **design_kwargs)
+                           timing=timing, null_M1=null_M1, null_M2=null_M2, **design_kwargs)
 
 
 def _design_in_mask(b_delta, *, limits, TE, n_t, on, sign_idx, timing, store_idx=None, recall_idx=None,

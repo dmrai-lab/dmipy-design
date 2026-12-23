@@ -16,7 +16,7 @@ from .timing import DEFAULT_TIMING
 
 
 def min_te_for_b(b_target, b_delta=1.0, *, limits, timing=DEFAULT_TIMING, te_lo=None, te_hi=None,
-                 te_max=0.25, tol_te=1e-3, n_seeds=1, verbose=False, **design_kwargs):
+                 te_max=0.25, tol_te=1e-3, n_seeds=1, verbose=False, null_M1=True, null_M2=True, **design_kwargs):
     """Smallest TE whose max-b NOW design reaches ``b_target`` (the SNR-optimal mode).
 
     Parameters
@@ -40,8 +40,11 @@ def min_te_for_b(b_target, b_delta=1.0, *, limits, timing=DEFAULT_TIMING, te_lo=
     n_seeds : int
         Design each TE over this many restart-RNG seeds and keep the best feasible (max b),
         so ``b(TE)`` is robust to seed-to-seed optimizer variance on tight problems.
+    null_M1, null_M2 : bool
+        Compensate velocity and acceleration (both on by default). It costs b-value, so the shortest TE is longer: see
+        ``design_waveform_now``.
     **design_kwargs
-        Forwarded to ``design_waveform_now`` (``n_t``, ``n_restarts``, ``null_M1``/``null_M2``/``maxwell``,
+        Forwarded to ``design_waveform_now`` (``n_t``, ``n_restarts``, ``maxwell``,
         ``spectral_freq``, ``pns`` …; any ``seed`` is overridden by the ``n_seeds`` sweep).
 
     Returns
@@ -59,7 +62,7 @@ def min_te_for_b(b_target, b_delta=1.0, *, limits, timing=DEFAULT_TIMING, te_lo=
         best = None
         for s in range(max(1, n_seeds)):
             try:
-                d = design_waveform_now(b_delta, limits=limits, TE=te, timing=timing, seed=s, **dkw)
+                d = design_waveform_now(b_delta, limits=limits, TE=te, timing=timing, seed=s, null_M1=null_M1, null_M2=null_M2, **dkw)
             except ValueError:
                 continue                                  # TE below the encoding-window floor
             if best is None or (bool(d.feasible), d.b_value) > (bool(best.feasible),

@@ -53,7 +53,8 @@ timing = SequenceTiming.from_readout(t_excite=2e-3, t_refocus=6e-3,
                                      readout_duration=30e-3, partial_fourier=0.75)
 prisma = ScannerLimits.of("siemens_prisma")          # 80 mT/m, 200 T/m/s, cited
 
-# max-b LTE waveform under Prisma limits, with M1/M2 nulled (default)
+# max-b LTE waveform under Prisma limits. By default it also compensates velocity and acceleration, which costs b-value:
+# at TE 80 ms 0.65 ms/um^2 with both, 1.35 with velocity alone (null_M2=False), 6.71 with neither (null_M1=False too)
 d = design_waveform_now(b_delta=1.0, limits=prisma, TE=0.08, timing=timing)
 print(d.b_value, d.feasible, d.max_slew, d.refocus_residual)
 seq = d.to_sequence()                                # dmipy-replay's ScannerSequence: simulate / replay / export it
@@ -64,7 +65,7 @@ ogse = design_waveform_now(b_delta=1.0, limits=prisma, TE=0.08, spectral_freq=80
 
 # PGSTE with a long mixing time
 from dmipy_design import design_stimulated_echo
-pgste = design_stimulated_echo(b_delta=1.0, TM=50e-3, TE=0.12)
+pgste = design_stimulated_echo(b_delta=1.0, limits=prisma, TM=50e-3, TE=0.12)
 ```
 
 ### Two modes: max-b at a fixed TE, or min-TE for a target b (SNR-optimal)
