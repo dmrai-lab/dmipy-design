@@ -106,7 +106,7 @@ jobs:
           "dmipy-sim=${DMIPY_SIM_REF}"
           "dmipy-replay=${DMIPY_REPLAY_REF}"
           "dmipy-analytic=${DMIPY_ANALYTIC_REF}"
-      - run: pytest -q tests/test_pulseq_export.py
+      - run: pytest -q tests/test_pulseq_export.py tests/test_readme.py
 
   interop:
     # cross-package: a designed waveform -> dmipy-sim simulates -> dmipy-fit recovers it.
