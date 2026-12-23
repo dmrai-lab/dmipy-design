@@ -28,17 +28,20 @@ from __future__ import annotations
 from .timing import DEFAULT_TIMING, stimulated_echo_mask
 
 
-def design_stimulated_echo(b_delta, *, limits, TM, TE, timing=DEFAULT_TIMING, n_t=140, **design_kwargs):
+def design_stimulated_echo(b_delta, *, limits, TM, TE, timing=DEFAULT_TIMING, n_t=140, null_M1=True, null_M2=True,
+                            **design_kwargs):
     """Design a PGSTE diffusion-encoding waveform under ``limits`` (a
     :class:`~dmipy_replay.acquisition.scanners.ScannerLimits`, or anything ``ScannerLimits.of`` resolves).
 
     The two matched encoding periods around the mixing time ``TM`` follow from the budget ``timing`` and
     ``TE`` (:func:`stimulated_echo_mask`); the NOW core then maximises b inside them, so b-tensor shape,
-    refocusing, hardware limits and the optional M1 / M2 / Maxwell / spectral / PNS / heat constraints all apply
-    unchanged. ``design_kwargs`` are forwarded to the core.
+    refocusing, hardware limits and the optional Maxwell / spectral / PNS / heat constraints all apply unchanged.
+    ``design_kwargs`` are forwarded to the core. By default the waveform also compensates velocity and acceleration
+    (``null_M1`` and ``null_M2``), which costs b-value (see :func:`~dmipy_design.optimizers.now.design_waveform_now`).
     """
     from .now import _validate_b_delta, _design_in_mask
     b_delta = _validate_b_delta(b_delta)                 # up front: the mask below raises ValueError too
     on, recall_idx, store_idx = stimulated_echo_mask(timing, TM, TE, n_t)
     return _design_in_mask(b_delta, limits=limits, TE=float(TE), n_t=n_t, on=on, sign_idx=recall_idx,
-                           timing=timing, store_idx=store_idx, recall_idx=recall_idx, **design_kwargs)
+                           timing=timing, store_idx=store_idx, recall_idx=recall_idx, null_M1=null_M1,
+                           null_M2=null_M2, **design_kwargs)

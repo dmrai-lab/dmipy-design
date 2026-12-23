@@ -53,8 +53,10 @@ timing = SequenceTiming.from_readout(t_excite=2e-3, t_refocus=6e-3,
                                      readout_duration=30e-3, partial_fourier=0.75)
 prisma = ScannerLimits.of("siemens_prisma")          # 80 mT/m, 200 T/m/s, cited
 
-# max-b LTE waveform under Prisma limits, with M1/M2 nulled (default)
-d = design_waveform_now(b_delta=1.0, limits=prisma, TE=0.08, timing=timing)
+# max-b LTE waveform under Prisma limits; 161 points put TE on the scanner's 10 us gradient raster. By default it also
+# compensates velocity and acceleration, which costs b-value: here 1.06 ms/um^2 with both, 2.00 with velocity alone
+# (null_M2=False) and 10.07 with neither (null_M1=False too)
+d = design_waveform_now(b_delta=1.0, limits=prisma, TE=0.08, n_t=161, timing=timing)
 print(d.b_value, d.feasible, d.max_slew, d.refocus_residual)
 seq = d.to_sequence()                                # dmipy-replay's ScannerSequence: simulate / replay / export it
 
@@ -64,7 +66,7 @@ ogse = design_waveform_now(b_delta=1.0, limits=prisma, TE=0.08, spectral_freq=80
 
 # PGSTE with a long mixing time
 from dmipy_design import design_stimulated_echo
-pgste = design_stimulated_echo(b_delta=1.0, TM=50e-3, TE=0.12)
+pgste = design_stimulated_echo(b_delta=1.0, limits=prisma, TM=50e-3, TE=0.12)
 ```
 
 ### Two modes: max-b at a fixed TE, or min-TE for a target b (SNR-optimal)
@@ -78,11 +80,11 @@ bisects TE around the same max-b primitive:
 from dmipy_design import min_te_for_b, SequenceTiming
 
 timing = SequenceTiming(t_excite=3e-3, t_refocus=6e-3, t_readout_pre_echo=14e-3)
-design, te = min_te_for_b(b_target=1e9, b_delta=1.0, timing=timing)  # 1000 s/mm²
+design, te = min_te_for_b(b_target=1e9, b_delta=1.0, limits=prisma, timing=timing)  # 1000 s/mm²
 print(f"shortest TE = {te*1e3:.1f} ms, b = {design.b_value:.2e}")
 ```
 
-Export to a scanner-runnable `.seq` (needs `[pulseq]`):
+Export the first design above to a scanner-runnable `.seq` (needs `[pulseq]`):
 
 ```python
 from dmipy_design.pulseq_export import design_to_pulseq, pulseq_delivery_report
