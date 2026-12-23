@@ -17,6 +17,8 @@ All times in seconds; NumPy only.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 
 from dmipy_replay.acquisition.timing import SequenceTiming
@@ -26,8 +28,11 @@ __all__ = ["SequenceTiming", "DEFAULT_TIMING", "encoding_mask", "stimulated_echo
 
 #: A typical clinical diffusion spin-echo budget (a 3 ms 90, a 6 ms 180 with its crushers, a 14 ms readout
 #: tail before the echo): what a designer uses when the caller states none. It is a statement about the
-#: SEQUENCE, not about a scanner; scanner limits come from dmipy-replay's catalogue.
-DEFAULT_TIMING = SequenceTiming(t_excite=3e-3, t_refocus=6e-3, t_readout_pre_echo=14e-3)
+#: SEQUENCE, not about a scanner; scanner limits come from dmipy-replay's catalogue. The sequence starts half the
+#: excitation before its centre (``t_prep``, derived from the excitation, not typed), so the finite 90 begins at
+#: the start of the sequence the reader plays; dmipy-replay's own default is 0.
+_DEFAULT_BUDGET = SequenceTiming(t_excite=3e-3, t_refocus=6e-3, t_readout_pre_echo=14e-3)
+DEFAULT_TIMING = replace(_DEFAULT_BUDGET, t_prep=_DEFAULT_BUDGET.t_excite / 2.0)
 
 
 def encoding_mask(timing, TE, n_t, *, symmetric=False):
@@ -42,6 +47,7 @@ def encoding_mask(timing, TE, n_t, *, symmetric=False):
     from the 180, the surplus of the longer real window becoming dead time the spins spend transverse. This
     is the conventional symmetric waveform: the cost of refusing the budget's natural asymmetry.
     """
+    timing = timing.relative()  # the exported waveform and RF indices are excitation-relative
     TE = timing.resolve_TE(TE)
     dt = TE / (n_t - 1)
     t = np.arange(n_t) * dt
@@ -68,7 +74,7 @@ def stimulated_echo_mask(timing, TM, TE, n_t):
     """
     TM, TE = float(TM), float(TE)
     w = float(timing.t_excite)
-    d = max(float(timing.t_lead), float(timing.t_readout_pre_echo))
+    d = max(float(timing.t_excite), float(timing.t_readout_pre_echo))
     tau = (TE - TM - w) / 2.0 - d                                 # each transverse encoding period
     if tau <= 0.0:
         raise ValueError(f"TE = {TE*1e3:.2f} ms leaves no room for the two encoding periods around TM = "

@@ -148,7 +148,7 @@ class NowDesign:
 
     def effective_G(self):
         """The effective (sign-folded) gradient ``(n_t, 3)``: what the phase integral walks."""
-        return np.asarray(self.to_sequence().G_eff, np.float64)[0]
+        return np.asarray(self.to_sequence().G_eff, np.float64)[0, -len(self.G):]
 
 
 def design_waveform_now(b_delta=1.0, *, limits, TE=0.060, n_t=140, timing=DEFAULT_TIMING, symmetric=False,

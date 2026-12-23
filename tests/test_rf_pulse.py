@@ -133,9 +133,65 @@ def test_to_b1pulse_round_trips_into_replay():
 def test_to_rf_event_puts_the_designed_pulse_in_a_schedule():
     from dmipy_replay.acquisition.rf import RFEvent, RFSchedule
     d = _design(n_b1=5, n_off_resonance=5, n_mu=6)
-    e = d.to_rf_event(20e-3)
+    e = d.to_rf_event(0.030)                    # the call the public guide shows: no flip angle is passed
     assert isinstance(e, RFEvent) and e.label == "refocus"
-    assert e.flip_deg == pytest.approx(np.degrees(e.envelope.nominal_flip_rad)) and e.flip_deg > 180.0   # an adiabatic passage
+    assert d.flip_deg == 180.0 and e.flip_deg == d.flip_deg      # stated by the design, not read off the area
+    assert np.degrees(GAMMA * np.sum(np.abs(d.B1)) * d.dt) > 360.0   # ... the area of an adiabatic passage is not it
     assert e.duration_s == pytest.approx(d.rf_duration) and e.envelope is not None
-    sched = RFSchedule([RFEvent(0.0, 90, "Mz→Mxy"), e])
-    assert sched.refocus_time == pytest.approx(20e-3)
+    assert e.envelope.flip_deg == 180.0
+    sched = RFSchedule([RFEvent(d.rf_duration / 2.0, 90, "Mz→Mxy"), e])
+    assert sched.refocus_time == pytest.approx(0.030)
+
+
+def _turn_deg(b1, dt, b1_scale, df_hz):
+    """An independent Bloch integration (rotation about (g B1x s, g B1y s, 2 pi df) per step, +z start): the angle
+    the magnetisation is turned from +z by the played envelope, for a spin at B1 scale ``b1_scale`` and offset ``df_hz``."""
+    M = np.array([0.0, 0.0, 1.0])
+    for z in b1:
+        w = np.array([GAMMA * z.real * b1_scale, GAMMA * z.imag * b1_scale, 2.0 * np.pi * df_hz])
+        n = np.linalg.norm(w)
+        if n == 0.0:
+            continue
+        k, th = w / n, n * dt
+        M = M * np.cos(th) + np.cross(k, M) * np.sin(th) + k * (k @ M) * (1.0 - np.cos(th))
+    return float(np.degrees(np.arccos(np.clip(M[2], -1.0, 1.0))))
+
+
+def _kinds():
+    from dmipy_replay.acquisition.rf import B1Pulse
+    T, dt, pk = 6e-3, 1e-4, 19e-6
+    comp = B1Pulse.composite([(90, 0), (180, 90), (90, 0)], dt, peak_b1=pk, flip_deg=180)
+    return {
+        "hs": (dict(refine=False), 160.0),
+        "hs_refined": (dict(refine=True, refine_maxiter=40), 160.0),
+        "warm_adiabatic_hs": (dict(warm_start=B1Pulse.adiabatic_hs(T, dt, peak_b1=pk), refine=False), 140.0),
+        "warm_bir4": (dict(warm_start=B1Pulse.bir4(180, T, dt, peak_b1=pk), refine=True, refine_maxiter=100), 150.0),
+        "warm_array": (dict(warm_start=pk * np.exp(1j * np.linspace(-3, 3, 60) ** 2), refine=False), None),
+        # a hard-pulse composite is exact in the slice only; its length is its own
+        "warm_composite": (dict(warm_start=comp, rf_duration=comp.duration, refine=False), None),
+    }
+
+
+@pytest.mark.parametrize("kind", ["hs", "hs_refined", "warm_adiabatic_hs", "warm_bir4", "warm_array", "warm_composite"])
+def test_the_scheduled_pulse_turns_the_magnetisation_by_the_designed_angle(kind):
+    """The event ``to_rf_event`` schedules plays the designed envelope: integrating Bloch on the EVENT's own samples,
+    (a) the ensemble mean of (1 - Mz)/2 is the design's reported efficiency, and (b) in the slice (nominal B1, on
+    resonance) and off centre (B1 0.8 / 1.2, +-200 Hz) the turn from +z is the stated 180 degrees to the accuracy the
+    design's efficiency promises (a pulse the designer cannot make invert says so by ``feasible``/efficiency)."""
+    kw, off_centre_min = _kinds()[kind]
+    kw = {**dict(rf_duration=6e-3, dt=1e-4, B1_max=19e-6, n_b1=3, n_off_resonance=3, n_mu=6), **kw}
+    d = design_refocusing_rf(**kw)
+    e = d.to_rf_event(0.030)
+    assert e.flip_deg == 180.0 == d.flip_deg
+    b1, dt = e.envelope.b1, e.envelope.dt
+    # the designer's ensemble (b1_range 0.7..1.3 x +-250 Hz, 3 x 3 here) through the event's samples
+    eff = np.mean([(1.0 - np.cos(np.radians(_turn_deg(b1, dt, s, f)))) / 2.0
+                   for s in np.linspace(0.7, 1.3, 3) for f in np.linspace(-250.0, 250.0, 3)])
+    assert eff == pytest.approx(d.refocusing_efficiency, abs=1e-6)
+    if off_centre_min is not None:
+        in_slice = _turn_deg(b1, dt, 1.0, 0.0)
+        assert in_slice > off_centre_min
+        for s, f in ((0.8, 0.0), (1.2, 0.0), (1.0, 200.0), (1.0, -200.0), (1.2, -200.0), (0.8, 200.0)):
+            assert _turn_deg(b1, dt, s, f) > off_centre_min, (kind, s, f)
+    if kind == "warm_composite":                           # 90x-180y-90x: exactly 180 on resonance at the nominal B1
+        assert _turn_deg(b1, dt, 1.0, 0.0) == pytest.approx(180.0, abs=1e-6)

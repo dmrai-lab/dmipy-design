@@ -43,11 +43,13 @@ def test_the_design_is_the_acquisition_object():
     seq = d.to_sequence()
     assert seq.timing is d.timing
     assert [e.duration_s for e in seq.rf] == [d.timing.t_excite, d.timing.t_refocus]
-    assert seq.rf.refocus_time == pytest.approx(d.TE / 2.0, abs=seq.dt)
+    assert seq.rf.refocus_time == pytest.approx(d.timing.t_prep + d.TE / 2.0, abs=seq.dt)   # on the sequence grid, which starts t_prep before the excitation centre
     np.testing.assert_allclose(seq.b(), [d.b_value], rtol=1e-6)
     assert seq.refocusing_residual < 1e-6
-    np.testing.assert_allclose(np.asarray(seq.G)[0], d.G, rtol=1e-6, atol=1e-9)  # the physical gradient, as designed (float32)
-    np.testing.assert_allclose(d.effective_G(), np.asarray(seq.G_eff)[0])
+    n = len(d.G)                                       # the designed grid is the tail of the sequence's: the preparation leads it
+    assert np.asarray(seq.G).shape[1] >= n
+    np.testing.assert_allclose(np.asarray(seq.G)[0, -n:], d.G, rtol=1e-6, atol=1e-9)  # the physical gradient, as designed (float32)
+    np.testing.assert_allclose(d.effective_G(), np.asarray(seq.G_eff)[0, -n:])
     np.testing.assert_allclose(d.to_sequence(b_target=2e8).b(), [2e8], rtol=1e-6)
     assert d.limits is LIM
 
