@@ -14,9 +14,9 @@ env:
   # The next major versions are not on PyPI yet: CI installs each package from the commit on its main that this
   # revision was tested against. Move each ref forward when the releases land and `pip install` resolves them instead.
   DMIPY_ANALYTIC_REF: 66d34587ce866c2219f304fc40109c9c7a0bdc48
-  DMIPY_SIM_REF: 511cec3e870ada3826927c0fd97bab944f1fdafe
-  DMIPY_REPLAY_REF: f0f8ca5628fb9448652dcf69572a35699bc3b34b
-  DMIPY_FIT_REF: fab0f32432ceecadb1bfc751e2d91ef898e6c8d2
+  DMIPY_SIM_REF: a0a550375a1a02b251e658e6a0de8c7ea4bc8ec3
+  DMIPY_REPLAY_REF: 7dc425471285dc81c10d8db25fc767e4125578fe
+  DMIPY_FIT_REF: 5dedfc04940dbb3b98bcf1c8b34dc2b45e184de1
 jobs:
   core:
     # NOW / timing / PGSTE / the replay certificate — NumPy + SciPy + the two dmipy packages, fast feedback
